@@ -1,0 +1,66 @@
+[workspace]
+resolver = "2"
+members = [
+    "core/heavy-can-core",
+    "core/heavy-can-daemon",
+    "core/heavy-can-cli",
+    "daemons/eecd",
+    "daemons/et1d",
+    "daemons/ddd",
+    "daemons/hoursd",
+    "daemons/etc2d",
+    "daemons/air1d",
+    "daemons/vdhrd",
+    "daemons/ccvsd",
+    "daemons/dm1d",
+    "daemons/timedate-cli",
+    "daemons/timedated",
+    "daemons/acd",
+    "daemons/tecud",
+    "daemons/ptod",
+    "daemons/hitchd",
+    "daemons/cabd",
+    "daemons/pdmd",
+    "daemons/clusterd",
+    "protocols/j1939",
+    "protocols/iso11783",
+    "protocols/man",
+    "protocols/cluster",
+    "sim/engine-model",
+    "sim/trans-model",
+    "sim/brake-model",
+    "sim/vehicle-model",
+    "sim/scenario",
+    "tools/topology",
+    "tools/cluster",
+    "tools/tecu-cli"
+]
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+# Structural lints (nursery), tuned via clippy.toml thresholds. Flat control flow
+# is enforced hard; cognitive_complexity stays advisory because the tokio::select!
+# macro inflates it on otherwise-idiomatic async loops (see run() in heavy-can-daemon).
+excessive_nesting = "deny"
+cognitive_complexity = "warn"
+
+[profile.release]
+# Footprint-first defaults for embedded heavy-machinery ECUs (typically ARM).
+# Flip opt-level to "s" or 2 if a hot RX path needs the CPU more than the flash.
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+# Security-relevant on a bus-facing daemon:
+#   panic = "abort"      -> a panic on a hostile/poisoned frame fails closed
+#                           instead of unwinding through unsafe/FFI in heavy-can-core.
+#   overflow-checks      -> crafted-frame PGN/length/offset math traps instead of
+#                           silently wrapping in release builds.
+panic = "abort"
+overflow-checks = true
+
+[profile.dev]
+# Keep overflow trapping in dev too, so wrap bugs surface during testing.
+overflow-checks = true

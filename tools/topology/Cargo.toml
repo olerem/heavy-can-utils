@@ -1,0 +1,23 @@
+[package]
+name = "topology"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[lib]
+name = "topology"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hcan-topology"
+path = "src/main.rs"
+
+[dependencies]
+j1939 = { path = "../../protocols/j1939" }
+serde = { version = "1.0", features = ["derive"] }
+toml = "0.8"
+anyhow = "1.0"
+clap = { version = "4.6.1", features = ["derive"] }
+
+[lints]
+workspace = true

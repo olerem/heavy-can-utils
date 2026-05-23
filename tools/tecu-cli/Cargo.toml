@@ -1,0 +1,21 @@
+[package]
+name = "tecu-cli"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+j1939 = { path = "../../protocols/j1939" }
+iso11783 = { path = "../../protocols/iso11783" }
+heavy-can-core = { path = "../../core/heavy-can-core" }
+clap = { version = "4.6.1", features = ["derive"] }
+anyhow = "1.0.102"
+log = "0.4.29"
+libc = "0.2"
+
+[[bin]]
+name = "hcan-tecu-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true

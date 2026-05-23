@@ -1,0 +1,19 @@
+[package]
+name = "timedate-cli"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+heavy-can-core = { path = "../../core/heavy-can-core" }
+j1939 = { path = "../../protocols/j1939" }
+clap = { version = "4.6.1", features = ["derive"] }
+anyhow = "1.0.102"
+log = "0.4.29"
+
+[[bin]]
+name = "hcan-timedate-cli"
+path = "src/main.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+edition = "2024"
+max_width = 100
+group_imports = "StdExternalCrate"
+reorder_imports = true
+# Nightly-only (the project formats with `cargo +nightly fmt`): reflow long
+# comments and doc comments to the line width instead of letting them run off.
+wrap_comments = true
+comment_width = 100

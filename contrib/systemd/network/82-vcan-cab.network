@@ -1,0 +1,5 @@
+[Match]
+Name=vcan-cab
+
+[Link]
+ActivationPolicy=up

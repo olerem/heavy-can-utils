@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: cargo test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Cargo.lock is committed, so --locked keeps the build reproducible and
+      # fails if the lockfile is stale.
+      - run: cargo test --workspace --all-targets --locked
+
+  vcan:
+    name: vcan smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The gated end-to-end tests skip themselves without these interfaces; set
+      # them up so this job exercises the real daemons over vcan. The vcan module
+      # ships in linux-modules-extra on the hosted (azure) runner kernels.
+      - name: Set up vcan interfaces
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || true
+          if ! sudo modprobe vcan; then
+            echo "::warning::vcan module unavailable on $(uname -r); e2e smoke tests will self-skip"
+            exit 0
+          fi
+          for i in vcan0 vcan-pt vcan-iso; do
+            sudo ip link add "$i" type vcan
+            sudo ip link set up "$i"
+          done
+      - run: cargo test -p acd -p tecud -p timedated --test vcan_smoke --locked -- --nocapture
+
+  deny:
+    name: cargo deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check

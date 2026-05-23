@@ -1,0 +1,91 @@
+# Example node topology (mirrors contrib/scripts/run-local-topology.sh).
+#
+#   hcan-topology validate tools/topology/examples/topology.toml
+#   hcan-topology generate tools/topology/examples/topology.toml \
+#       --bin-dir /usr/bin --config-dir /etc/heavy-can --out /etc/systemd/system
+#
+# [group.*] = a NAME identity claimed by one hcan-acd; [unit.*] = a daemon
+# instance (one systemd service). See docs/address-claiming.md.
+
+# --- Engine ECU on the powertrain segment: one NAME, several PGN emitters ---
+[group.engine]
+device     = "vcan-pt"
+j1939_name = "0x2000000000000100"
+addresses  = "0x00"
+
+[unit.engine-eec]
+daemon = "eecd"
+group  = "engine"
+
+[unit.engine-et1]
+daemon = "et1d"
+group  = "engine"
+
+[unit.engine-dd]
+daemon = "ddd"
+group  = "engine"
+
+[unit.engine-hours]
+daemon = "hoursd"
+group  = "engine"
+
+[unit.engine-dm1]
+daemon = "dm1d"
+group  = "engine"
+
+[unit.engine-ccvs]
+daemon = "ccvsd"
+group  = "engine"
+
+[unit.engine-vdhr]
+daemon = "vdhrd"
+group  = "engine"
+
+[unit.engine-pto]
+daemon = "ptod"
+group  = "engine"
+
+[unit.engine-hitch]
+daemon = "hitchd"
+group  = "engine"
+
+# --- Transmission ECU: a separate CF (its own NAME + address + acd) ---
+[group.transmission]
+device     = "vcan-pt"
+j1939_name = "0x2000000000000103"
+addresses  = "0x03"
+
+[unit.trans-etc2]
+daemon = "etc2d"
+group  = "transmission"
+
+# --- EBS / brake ECU: a separate CF (its own NAME + address + acd) ---
+[group.brakes]
+device     = "vcan-pt"
+j1939_name = "0x200000000000010B"
+addresses  = "0x0B"
+
+[unit.brake-air1]
+daemon = "air1d"
+group  = "brakes"
+
+# --- Cab / body controller as a fixed-address CF (static SA, no acd) ---
+[unit.cab]
+daemon  = "cabd"
+address = "vcan-pt:21"
+
+# --- Gateway / TECU: one process, an identity on each segment (two acds) ---
+[group.tecu-pt]
+device     = "vcan-pt"
+j1939_name = "0x2000000000000001"
+addresses  = "0xFB"
+
+[group.tecu-iso]
+device     = "vcan-iso"
+j1939_name = "0x2100000000000137"
+addresses  = "0x80-0xF7"
+
+[unit.tecu]
+daemon = "tecud"
+groups = ["tecu-pt", "tecu-iso"]
+bridge = "tecu-bridge.toml"

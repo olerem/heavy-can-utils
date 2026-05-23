@@ -1,0 +1,31 @@
+[interfaces.iso]
+device = "vcan-iso"
+j1939_name = 0x2100000000000137
+claim_address = 0x80
+
+[interfaces.pt]
+device = "vcan-pt"
+j1939_name = 0x2000000000000001
+claim_address = 0xFB
+
+# [[bridge.route]]
+# src_if = "vcan-pt"
+# dst_if = "vcan-iso"
+# mode = "block_all"
+# pass_pgns = [61444]
+
+# [[translate.plugin]]
+# module = "generic_j1939_snat"
+# rx_if = "vcan-pt"
+# tx_if = "vcan-iso"
+# listen_pgns = [61444]
+
+[[translate.plugin]]
+module = "iso11783_9"
+rx_if = "vcan-pt"
+tx_if = "vcan-iso"
+tractor_class = 2  # ISO 11783-9 class (1/2/3); facilities are derived from the broadcast set
+language = "de"    # ISO 639-1 code for the Language Command (65039)
+max_power_time_min = 2  # max time of tractor power after key-off (WBSD byte 7, A.12)
+# listen_pgns can be specified to override defaults, or omit to use all supported PGNs
+# listen_pgns = [61444, 65265, 65264, 65093, 65271, 64931]

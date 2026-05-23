@@ -1,0 +1,4 @@
+/target/
+**/*.rs.bk
+# Licensed / copyrighted reference material — do not commit (single-user license).
+*.pdf

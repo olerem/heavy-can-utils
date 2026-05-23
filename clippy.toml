@@ -1,0 +1,12 @@
+# Thresholds for clippy's complexity lints. Tuned below the defaults to surface
+# deeply-nested / over-long daemon code. The lints themselves are enabled in
+# `[workspace.lints.clippy]` (excessive_nesting = deny, cognitive_complexity = warn).
+cognitive-complexity-threshold = 15
+excessive-nesting-threshold = 5
+too-many-arguments-threshold = 8
+
+# The workspace denies unwrap/expect/panic in production code. Test code may use
+# them freely - a failed assertion is the point of a test.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

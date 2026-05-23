@@ -1,0 +1,24 @@
+[package]
+name = "pdmd"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+iso11783 = { path = "../../protocols/iso11783" }
+j1939 = { path = "../../protocols/j1939" }
+heavy-can-core = { path = "../../core/heavy-can-core", features = ["async"] }
+heavy-can-daemon = { path = "../../core/heavy-can-daemon" }
+clap = { version = "4.6.1", features = ["derive"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "time"] }
+anyhow = "1.0.102"
+log = "0.4.29"
+libc = "0.2.186"
+async-trait = "0.1"
+
+[[bin]]
+name = "hcan-pdmd"
+path = "src/main.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,18 @@
+# REUSE (https://reuse.software) annotations.
+#
+# The Linux UAPI headers under core/heavy-can-core/uapi/ are vendored verbatim
+# from the kernel (see uapi/KERNEL_VERSION) and are used only by the optional
+# `uapi-validation` build check - never compiled into a shipped binary. They must
+# not be edited.
+#
+# linux/types.h still carries the deprecated `GPL-2.0` SPDX identifier upstream.
+# Override it to the canonical, equivalent `GPL-2.0-only` so license tooling maps
+# it to LICENSES/GPL-2.0-only.txt without modifying the vendored file. The sibling
+# headers (can.h, can/j1939.h) already use canonical identifiers and need no entry.
+version = 1
+
+[[annotations]]
+path = "core/heavy-can-core/uapi/linux/types.h"
+precedence = "override"
+SPDX-FileCopyrightText = "Linux kernel contributors"
+SPDX-License-Identifier = "GPL-2.0-only WITH Linux-syscall-note"

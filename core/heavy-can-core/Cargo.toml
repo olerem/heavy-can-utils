@@ -1,0 +1,28 @@
+[package]
+name = "heavy-can-core"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+build = "build.rs"
+
+[dependencies]
+j1939 = { path = "../../protocols/j1939" }
+libc = "0.2"
+log = "0.4"
+env_logger = "0.11"
+sd-notify = "0.4"
+tokio = { version = "1.52.3", features = ["net"], optional = true }
+
+[build-dependencies]
+bindgen = { version = "0.70", optional = true }
+
+[features]
+default = []
+# Reactor-integrated async J1939 socket (AsyncJ1939Socket). Pulls in tokio.
+async = ["tokio"]
+# Enable UAPI validation for kernel maintainers
+# Use: HEAVY_CAN_VALIDATE_UAPI=1 cargo build --features uapi-validation
+uapi-validation = ["bindgen"]
+
+[lints]
+workspace = true

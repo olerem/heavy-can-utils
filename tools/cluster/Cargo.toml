@@ -1,0 +1,23 @@
+[package]
+name = "cluster-tui"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+cluster = { path = "../../protocols/cluster" }
+heavy-can-core = { path = "../../core/heavy-can-core", features = ["async"] }
+ratatui = "0.29"
+crossterm = { version = "0.28", features = ["event-stream"] }
+futures = "0.3"
+clap = { version = "4.6.1", features = ["derive"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "time"] }
+anyhow = "1.0.102"
+libc = "0.2.186"
+
+[[bin]]
+name = "hcan-cluster"
+path = "src/main.rs"
+
+[lints]
+workspace = true

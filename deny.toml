@@ -1,0 +1,53 @@
+[graph]
+# Target platforms for dependency checking
+# All are Linux-only since can-j1939 requires Linux kernel
+targets = [
+    "x86_64-unknown-linux-gnu",      # Development machines, servers
+    "aarch64-unknown-linux-gnu",     # ARM64: Modern tractors, Raspberry Pi 4+
+    "armv7-unknown-linux-gnueabihf", # ARM32: Older embedded ECUs
+]
+
+[licenses]
+allow = [
+    "LGPL-2.1-only",
+    "MIT",
+    "Apache-2.0",
+    "Unicode-3.0",
+    # Permissive, OSI-approved, LGPL-2.1-compatible. Pulled in only by bindgen
+    # (the optional `uapi-validation` build tooling in heavy-can-core):
+    "BSD-3-Clause", # bindgen
+    "ISC",          # libloading (via clang-sys)
+    # OSI-approved + FSF Free/Libre, permissive and LGPL-2.1-compatible. Pulled
+    # in only by the `hcan-cluster` TUI: ratatui -> lru -> hashbrown -> foldhash.
+    "Zlib", # foldhash (via ratatui)
+]
+
+[advisories]
+# All ignores below are transitive dependencies of `ratatui 0.29`, used only by
+# the `hcan-cluster` TUI (never by the daemons), with no upstream fix available.
+ignore = [
+    # `paste` is archived/unmaintained. It is a compile-time-only proc-macro (no
+    # runtime code, no attack surface) with no safe upgrade; it reaches us solely
+    # via ratatui. Re-evaluate when ratatui drops it.
+    "RUSTSEC-2024-0436", # paste 1.0.15 (via ratatui)
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "allow"
+highlight = "all"
+# Duplicate versions we cannot dedupe because they live in the `ratatui 0.29`
+# tree (hcan-cluster TUI only). Skipping the ratatui-side copy leaves the
+# canonical version, so genuine duplicates elsewhere in the workspace still fail.
+skip = [
+    # ratatui -> lru -> hashbrown 0.15; the canonical 0.17 comes via toml/indexmap.
+    { crate = "hashbrown@0.15.5", reason = "ratatui/lru pins the older hashbrown" },
+    # ratatui -> unicode-truncate -> unicode-width 0.1; ratatui itself uses 0.2.
+    { crate = "unicode-width@0.1.14", reason = "ratatui/unicode-truncate pins the older unicode-width" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -1,0 +1,15 @@
+[package]
+name = "heavy-can-daemon"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+heavy-can-core = { path = "../heavy-can-core", features = ["async"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "time", "signal"] }
+anyhow = "1.0"
+log = "0.4"
+async-trait = "0.1"
+
+[lints]
+workspace = true

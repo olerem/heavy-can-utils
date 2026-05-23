@@ -1,0 +1,5 @@
+[Match]
+Name=vcan-pt
+
+[Link]
+ActivationPolicy=up

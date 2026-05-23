@@ -1,0 +1,15 @@
+[package]
+name = "heavy-can-cli"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+heavy-can-core = { path = "../heavy-can-core", features = ["async"] }
+j1939 = { path = "../../protocols/j1939" }
+clap = { version = "4.6.1", features = ["derive"] }
+anyhow = "1.0"
+log = "0.4"
+
+[lints]
+workspace = true

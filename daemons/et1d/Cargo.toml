@@ -1,0 +1,25 @@
+[package]
+name = "et1d"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+j1939 = { path = "../../protocols/j1939" }
+scenario = { path = "../../sim/scenario" }
+engine-model = { path = "../../sim/engine-model" }
+heavy-can-core = { path = "../../core/heavy-can-core", features = ["async"] }
+heavy-can-daemon = { path = "../../core/heavy-can-daemon" }
+heavy-can-cli = { path = "../../core/heavy-can-cli" }
+clap = { version = "4.6.1", features = ["derive"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "time"] }
+anyhow = "1.0.102"
+log = "0.4.29"
+async-trait = "0.1"
+
+[[bin]]
+name = "hcan-et1d"
+path = "src/main.rs"
+
+[lints]
+workspace = true
