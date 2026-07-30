@@ -5,17 +5,18 @@
 //!
 //! The transmit loop pulls a [`SpeedSignals`] sample from a [`SpeedSource`] and
 //! lets the [`Ccvs1`](j1939::payloads::ccvs1::Ccvs1) core encode the road speed
-//! (and derive the brake/clutch discretes from the phase). The scripted
-//! implementation [`SimVehicle`] projects speed + phase out of the shared
-//! [`vehicle_model::VehicleModel`] - the *same* model `vdhrd` integrates for the
-//! odometer and `etc2d` reads for its gear, so speed, distance and gear can
-//! never disagree. A real speed sensor or a bridge is a drop-in [`SpeedSource`];
-//! the loop and encoder do not change. The seam carries km/h, never the raw SPN
-//! bytes.
+//! (and derive the brake/clutch discretes from the phase). [`TelemetrySpeed`]
+//! projects that sample out of the shared [`telemetry::TelemetrySnapshot`], so
+//! the speed is whatever the selected telemetry source reports - the in-process
+//! scripted day, or the provider daemon's live feed - and it is the *same* speed
+//! `vdhrd` integrates for the odometer and `etc2d` reads for its gear. A real
+//! speed sensor is still a drop-in [`SpeedSource`]; the loop and encoder do not
+//! change. The seam carries km/h, never the raw SPN bytes.
 
 use std::time::Duration;
 
-use vehicle_model::{MotionPhase, VehicleModel};
+use telemetry::SnapshotSource;
+use vehicle_model::MotionPhase;
 
 /// One vehicle-speed sample: the road speed and the motion phase that drives the
 /// CCVS1 brake/clutch discretes.
@@ -23,7 +24,7 @@ use vehicle_model::{MotionPhase, VehicleModel};
 pub struct SpeedSignals {
     /// Road speed, km/h (SPN 84).
     pub speed_kmh: f32,
-    /// Coarse motion phase (parked / accelerating / braking).
+    /// Coarse motion phase (parked / accelerating / braking / ...).
     pub phase: MotionPhase,
 }
 
@@ -33,44 +34,47 @@ pub trait SpeedSource: Send {
     fn sample(&mut self, elapsed: Duration) -> SpeedSignals;
 }
 
-/// Projects road speed + phase out of the shared [`VehicleModel`].
-pub struct SimVehicle {
-    model: VehicleModel,
+/// Projects road speed + phase out of the shared telemetry snapshot.
+pub struct TelemetrySpeed {
+    source: SnapshotSource,
 }
 
-impl SimVehicle {
-    /// A fresh model, starting parked.
-    pub fn new() -> Self {
-        Self {
-            model: VehicleModel::new(),
-        }
+impl TelemetrySpeed {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self { source }
     }
 }
 
-impl SpeedSource for SimVehicle {
+impl SpeedSource for TelemetrySpeed {
     fn sample(&mut self, elapsed: Duration) -> SpeedSignals {
-        // The truck stays parked until the scenario launches it (air up, in gear).
-        let st = self.model.state(scenario::at(elapsed).vehicle_local);
+        let snap = self.source.sample(elapsed);
         SpeedSignals {
-            speed_kmh: st.road_speed_kmh as f32,
-            phase: st.phase,
+            speed_kmh: snap.speed_kmh,
+            phase: snap.phase,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use telemetry::Mode;
+
     use super::*;
 
     #[test]
     fn parked_until_launch_then_moving() {
-        let mut s = SimVehicle::new();
+        // Standalone mode = the in-process scripted day; the file path is unused.
+        let mut s = TelemetrySpeed::new(SnapshotSource::with_mode(
+            Mode::Standalone,
+            "/dev/shm/unused",
+        ));
         // Before launch (during start-up) the truck is parked, speed 0.
         let parked = s.sample(Duration::from_secs_f64(5.0));
         assert_eq!(parked.phase, MotionPhase::Parked);
         assert_eq!(parked.speed_kmh, 0.0);
-        // Well after launch it is accelerating.
-        let moving = s.sample(Duration::from_secs_f64(scenario::T_LAUNCH + 5.0));
+        // Once launched and accelerating into town, it is moving.
+        let moving = s.sample(Duration::from_secs_f64(18.0));
         assert_eq!(moving.phase, MotionPhase::Accelerating);
         assert!(moving.speed_kmh > 0.0);
     }

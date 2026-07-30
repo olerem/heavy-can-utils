@@ -190,7 +190,7 @@ dependencies = [
  "heavy-can-daemon",
  "j1939",
  "log",
- "scenario",
+ "telemetry",
  "tokio",
  "vehicle-model",
 ]
