@@ -25,7 +25,7 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use clap::Parser;
-use heavy_can_cli::{CommonArgs, setup_broadcast_socket};
+use heavy_can_cli::{CommonArgs, TelemetryArgs, setup_broadcast_socket};
 use heavy_can_core::diag::init_logging;
 use heavy_can_core::j1939_async::AsyncJ1939Socket;
 use heavy_can_core::j1939_socket::{J1939_NO_ADDR, J1939_NO_NAME, J1939Addr};
@@ -43,7 +43,8 @@ use man::pgn::{
     MAN_SA_BODY_CONTROLLER,
 };
 use man::telltales::{AuxStat1, Indicators2, Indicators3, Lamp};
-use source::{CabSource, SimCab};
+use source::{CabSource, TelemetryCab};
+use telemetry::SnapshotSource;
 
 /// Map a boolean lamp state to a MAN 2-bit tell-tale status.
 fn lamp(on: bool) -> Lamp {
@@ -63,6 +64,8 @@ const TIMER_VEP1: usize = 1;
 struct Args {
     #[command(flatten)]
     common: CommonArgs,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 /// The cab/body controller component. State is owned directly (single-threaded
@@ -242,6 +245,13 @@ async fn main() -> Result<()> {
             .with_name(J1939_NO_NAME)
     };
 
+    let snapshot_source = SnapshotSource::from_cli(
+        &args.telemetry.source,
+        &args.telemetry.instance,
+        args.telemetry.snapshot_path.as_deref(),
+    )?;
+    log::info!("hcan-cabd telemetry source: {}", snapshot_source.describe());
+
     let component = Cabd {
         vep1: Vep1::new(),
         wbsd: Wbsd::new(),
@@ -256,7 +266,7 @@ async fn main() -> Result<()> {
         dest_ind2: broadcast_dest(MAN_PGN_65442_INDICATORS_2),
         dest_aux1: broadcast_dest(MAN_PGN_65441_AUX_STAT_1),
         start: tokio::time::Instant::now(),
-        source: Box::new(SimCab::new()),
+        source: Box::new(TelemetryCab::new(snapshot_source)),
     };
 
     heavy_can_daemon::run(component, socket, RunConfig::new("hcan-cabd", verbosity)).await

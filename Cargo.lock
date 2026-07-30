@@ -159,6 +159,7 @@ dependencies = [
  "log",
  "man",
  "scenario",
+ "telemetry",
  "tokio",
  "vehicle-model",
 ]
