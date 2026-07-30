@@ -23,7 +23,7 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use clap::Parser;
-use heavy_can_cli::{CommonArgs, setup_broadcast_emitter};
+use heavy_can_cli::{CommonArgs, TelemetryArgs, setup_broadcast_emitter};
 use heavy_can_core::diag::init_logging;
 use heavy_can_core::j1939_async::AsyncJ1939Socket;
 use heavy_can_core::j1939_socket::J1939Addr;
@@ -33,7 +33,8 @@ use j1939::interval::SAE_J1939_INTERVAL_61445_ETC2_MS;
 use j1939::payloads::etc2::Etc2;
 use j1939::pgn::SAE_J1939_PGN_61445_ETC2;
 use j1939::priority::SAE_J1939_PRIO_61445_ETC2;
-use source::{GearSource, SimTransmission};
+use source::{GearSource, TelemetryTransmission};
+use telemetry::SnapshotSource;
 
 /// Timer id for the ETC2 broadcast cadence.
 const TIMER_ETC2: usize = 0;
@@ -47,6 +48,8 @@ const TIMER_ETC2: usize = 0;
 struct Args {
     #[command(flatten)]
     common: CommonArgs,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 /// The ETC2 emulator component: encodes and transmits whatever its
@@ -114,9 +117,19 @@ async fn main() -> Result<()> {
     )
     .await?;
 
+    let snapshot_source = SnapshotSource::from_cli(
+        &args.telemetry.source,
+        &args.telemetry.instance,
+        args.telemetry.snapshot_path.as_deref(),
+    )?;
+    log::info!(
+        "hcan-etc2d telemetry source: {}",
+        snapshot_source.describe()
+    );
+
     let component = Etc2d {
         payload: Etc2::new(),
-        source: Box::new(SimTransmission::new()),
+        source: Box::new(TelemetryTransmission::new(snapshot_source)),
         dest_addr,
         start: tokio::time::Instant::now(),
     };

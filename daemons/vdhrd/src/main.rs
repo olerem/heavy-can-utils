@@ -22,7 +22,7 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use clap::Parser;
-use heavy_can_cli::{CommonArgs, setup_broadcast_emitter};
+use heavy_can_cli::{CommonArgs, TelemetryArgs, setup_broadcast_emitter};
 use heavy_can_core::diag::init_logging;
 use heavy_can_core::j1939_async::AsyncJ1939Socket;
 use heavy_can_core::j1939_socket::J1939Addr;
@@ -32,7 +32,8 @@ use j1939::interval::SAE_J1939_INTERVAL_65217_VDHR_MS;
 use j1939::payloads::vdhr::Vdhr;
 use j1939::pgn::SAE_J1939_PGN_65217_VDHR;
 use j1939::priority::SAE_J1939_PRIO_65217_VDHR;
-use source::{DistanceSource, SimOdometer};
+use source::{DistanceSource, TelemetryOdometer};
+use telemetry::SnapshotSource;
 
 /// Timer id for the VDHR broadcast cadence.
 const TIMER_VDHR: usize = 0;
@@ -46,6 +47,8 @@ const TIMER_VDHR: usize = 0;
 struct Args {
     #[command(flatten)]
     common: CommonArgs,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 /// The VDHR emulator component: encodes and transmits whatever its
@@ -112,9 +115,19 @@ async fn main() -> Result<()> {
     )
     .await?;
 
+    let snapshot_source = SnapshotSource::from_cli(
+        &args.telemetry.source,
+        &args.telemetry.instance,
+        args.telemetry.snapshot_path.as_deref(),
+    )?;
+    log::info!(
+        "hcan-vdhrd telemetry source: {}",
+        snapshot_source.describe()
+    );
+
     let component = Vdhrd {
         payload: Vdhr::new(),
-        source: Box::new(SimOdometer::new()),
+        source: Box::new(TelemetryOdometer::new(snapshot_source)),
         dest_addr,
         start: tokio::time::Instant::now(),
     };

@@ -4,19 +4,24 @@
 //! Signal-source seam for `etc2d`.
 //!
 //! The transmit loop pulls a [`GearSignals`] sample from a [`GearSource`] and
-//! lets the [`Etc2`](j1939::payloads::etc2::Etc2) core encode it. The scripted
-//! implementation [`SimTransmission`] *composes two shared models*: it reads road
-//! speed from the [`vehicle_model::VehicleModel`] (the same speed `ccvsd`
-//! broadcasts and `vdhrd` integrates) and feeds it to the
+//! lets the [`Etc2`](j1939::payloads::etc2::Etc2) core encode it.
+//! [`TelemetryTransmission`] reads road speed from the shared
+//! [`telemetry::TelemetrySnapshot`] (the same speed `ccvsd` broadcasts and
+//! `vdhrd` integrates - scripted, or a live game feed) and feeds it to the
 //! [`trans_model::TransModel`] shift map to pick a gear. So the gearbox
-//! up-/down-shifts track the drive cycle coherently across CFs. A real
-//! transmission ECU or a bridge is a drop-in [`GearSource`]; the loop and encoder
+//! up-/down-shifts always track the displayed road speed, whatever its source. A
+//! real transmission ECU is still a drop-in [`GearSource`]; the loop and encoder
 //! do not change. The seam carries gear numbers, never the raw SPN byte.
+//!
+//! Note: gear is derived from the reported speed, so it stays coherent with the
+//! speedometer. Mirroring a live game's exact selected gear (which can differ
+//! from a speed-derived gear) would mean carrying gear in the snapshot; that is
+//! left as a future refinement.
 
 use std::time::Duration;
 
+use telemetry::SnapshotSource;
 use trans_model::TransModel;
-use vehicle_model::VehicleModel;
 
 /// One transmission sample: the gears the cluster displays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,29 +38,26 @@ pub trait GearSource: Send {
     fn sample(&mut self, elapsed: Duration) -> GearSignals;
 }
 
-/// Picks a gear for the shared vehicle's current road speed.
-pub struct SimTransmission {
-    vehicle: VehicleModel,
+/// Picks a gear for the shared vehicle's current road speed (from the telemetry
+/// snapshot) via the shift map.
+pub struct TelemetryTransmission {
+    source: SnapshotSource,
     trans: TransModel,
 }
 
-impl SimTransmission {
-    /// A fresh pair of models (vehicle kinematics + shift map).
-    pub fn new() -> Self {
+impl TelemetryTransmission {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
         Self {
-            vehicle: VehicleModel::new(),
+            source,
             trans: TransModel::new(),
         }
     }
 }
 
-impl GearSource for SimTransmission {
+impl GearSource for TelemetryTransmission {
     fn sample(&mut self, elapsed: Duration) -> GearSignals {
-        // Neutral until the scenario launches the truck (vehicle clock parked).
-        let speed = self
-            .vehicle
-            .state(scenario::at(elapsed).vehicle_local)
-            .road_speed_kmh;
+        let speed = self.source.sample(elapsed).speed_kmh as f64;
         let st = self.trans.gear_for_speed(speed);
         GearSignals {
             selected_gear: st.selected_gear,
@@ -66,11 +68,17 @@ impl GearSource for SimTransmission {
 
 #[cfg(test)]
 mod tests {
+    use telemetry::Mode;
+
     use super::*;
 
     #[test]
     fn neutral_until_launch_then_engages() {
-        let mut s = SimTransmission::new();
+        // Standalone mode = the in-process scripted day; the file path is unused.
+        let mut s = TelemetryTransmission::new(SnapshotSource::with_mode(
+            Mode::Standalone,
+            "/dev/shm/unused",
+        ));
         // During start-up the truck is parked -> neutral.
         assert_eq!(s.sample(Duration::from_secs_f64(5.0)).selected_gear, 0);
         // Well after launch it is in a forward gear.

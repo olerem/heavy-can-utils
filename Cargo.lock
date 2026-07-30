@@ -426,6 +426,7 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
  "trans-model",
  "vehicle-model",
@@ -510,9 +511,9 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
  "trans-model",
- "vehicle-model",
 ]
 
 [[package]]
@@ -1484,7 +1485,7 @@ dependencies = [
  "heavy-can-daemon",
  "j1939",
  "log",
- "scenario",
+ "telemetry",
  "tokio",
  "vehicle-model",
 ]

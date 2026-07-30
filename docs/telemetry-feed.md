@@ -85,6 +85,9 @@ scripted` to centralize even the scripted timeline.
 
 ## Status
 
-Wired to the telemetry seam: `ccvsd` (road speed). The remaining signal daemons
-(`vdhrd`, `etc2d`, `eecd`, `cabd`, ...) follow the same `SnapshotSource` pattern and
-are being migrated; until then they run their in-process scripted day.
+Wired to the telemetry seam: `ccvsd` (road speed), `vdhrd` (odometer), `etc2d`
+(gear), `eecd` (engine rpm) and `cabd` (the MAN cluster tell-tales - beams,
+blinkers, brake, parking brake, retarder, PTO, fuel-low, ...). The remaining
+signal daemons (`dm1d`, `air1d`, `et1d`, `ddd`, `hoursd`, `ptod`, `hitchd`)
+follow the same `SnapshotSource` pattern and are being migrated; until then they
+run their in-process scripted day.

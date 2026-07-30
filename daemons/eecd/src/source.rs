@@ -22,6 +22,7 @@ use std::time::Duration;
 
 use engine_model::{EngineModel, EnginePhase, IDLE_RPM, REDLINE_RPM};
 use heavy_can_core::sys::random;
+use telemetry::{SnapshotSource, Source, TelemetrySnapshot};
 use trans_model::TransModel;
 use vehicle_model::{MotionPhase, VehicleModel};
 
@@ -130,6 +131,65 @@ impl EngineSource for SimEngine {
     }
 }
 
+/// Map a live telemetry snapshot (a running game) onto the EEC1 signals. The rpm
+/// is the game's real engine speed; torque follows the motion phase (the game
+/// exposes no engine-torque channel), and the starter is never reported (the
+/// game's engine simply turns on), so `starter_mode` stays 0.
+fn engine_from_live(s: &TelemetrySnapshot) -> EngineSignals {
+    if !s.engine_on {
+        return EngineSignals {
+            rpm: 0.0,
+            torque_pct: 0,
+            starter_mode: 0,
+        };
+    }
+    let torque_pct = match s.phase {
+        MotionPhase::Parked => 12,
+        MotionPhase::Accelerating => 55,
+        MotionPhase::Cruising => 25,
+        MotionPhase::Braking => 0,
+        MotionPhase::Reversing => 20,
+        MotionPhase::Working => 45,
+    };
+    EngineSignals {
+        rpm: s.engine_rpm as f64,
+        torque_pct,
+        starter_mode: 0,
+    }
+}
+
+/// Drives EEC1 from the shared telemetry seam: the live game feed when present,
+/// otherwise the rich scripted [`SimEngine`].
+///
+/// A live frame carries the real engine rpm, so it passes through. When the
+/// source is the scripted day (standalone mode, or a live feed that is absent or
+/// stale) the [`SimEngine`] logic runs instead - keeping the cranking ramp,
+/// starter mode and idle floor the coarse scripted snapshot does not reproduce.
+pub struct TelemetryEngine {
+    source: SnapshotSource,
+    scripted: SimEngine,
+}
+
+impl TelemetryEngine {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self {
+            source,
+            scripted: SimEngine::new(),
+        }
+    }
+}
+
+impl EngineSource for TelemetryEngine {
+    fn sample(&mut self, elapsed: Duration) -> EngineSignals {
+        let snap = self.source.sample(elapsed);
+        match snap.source {
+            Source::Scs => engine_from_live(&snap),
+            Source::Scripted => self.scripted.sample(elapsed),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,5 +232,37 @@ mod tests {
         assert!(s.rpm <= REDLINE_RPM, "rpm={} over redline", s.rpm);
         // Accelerating: 55 % +/- 2 jitter.
         assert!((53..=57).contains(&s.torque_pct), "torque={}", s.torque_pct);
+    }
+
+    #[test]
+    fn live_snapshot_uses_the_games_rpm() {
+        let mut s = TelemetrySnapshot::scripted(Duration::from_secs_f64(scenario::T_LAUNCH + 8.0));
+        s.source = Source::Scs;
+        s.engine_on = true;
+        s.engine_rpm = 1450.0;
+        let e = engine_from_live(&s);
+        assert!((e.rpm - 1450.0).abs() < 1e-6);
+        assert_eq!(e.starter_mode, 0); // the game never reports cranking
+        // Engine off -> everything zero.
+        s.engine_on = false;
+        let off = engine_from_live(&s);
+        assert_eq!(off.rpm, 0.0);
+        assert_eq!(off.torque_pct, 0);
+    }
+
+    #[test]
+    fn standalone_engine_matches_the_scripted_engine() {
+        // Standalone mode runs the rich SimEngine; check the deterministic parts
+        // (rpm, starter) match a bare SimEngine. Torque is skipped where the
+        // scripted model adds jitter (accelerating/working).
+        let mut te =
+            TelemetryEngine::new(SnapshotSource::with_mode(telemetry::Mode::Standalone, "/x"));
+        let mut se = SimEngine::new();
+        for t in [2.0, scenario::T_CRANK + 1.0, scenario::T_IDLE + 2.0] {
+            let a = te.sample(Duration::from_secs_f64(t));
+            let b = se.sample(Duration::from_secs_f64(t));
+            assert!((a.rpm - b.rpm).abs() < 1e-6, "rpm mismatch at t={t}");
+            assert_eq!(a.starter_mode, b.starter_mode, "starter mismatch at t={t}");
+        }
     }
 }

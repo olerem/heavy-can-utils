@@ -6,6 +6,7 @@ license = "LGPL-2.1-only"
 
 [dependencies]
 j1939 = { path = "../../protocols/j1939" }
+telemetry = { path = "../../sim/telemetry" }
 engine-model = { path = "../../sim/engine-model" }
 vehicle-model = { path = "../../sim/vehicle-model" }
 trans-model = { path = "../../sim/trans-model" }
