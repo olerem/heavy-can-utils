@@ -393,6 +393,7 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
 ]
 
