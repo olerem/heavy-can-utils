@@ -40,6 +40,10 @@ impl Source {
 /// the scripted cluster threshold so live and scripted agree on the warning.
 pub const FUEL_LOW_PCT: f32 = 15.0;
 
+/// Pounds per square inch in one bar - the SCS air pressure is in psi, the
+/// cluster (AIR1) wants bar.
+const PSI_PER_BAR: f32 = 14.503_774;
+
 /// One coherent instant of vehicle state, in cluster terms. Fields with no
 /// source in a given backend take a safe inert default (e.g. a road game has no
 /// PTO, so [`pto_engaged`](Self::pto_engaged) is false).
@@ -79,6 +83,14 @@ pub struct TelemetrySnapshot {
     pub service_brake: bool,
     /// Retarder step, 0 = off.
     pub retarder_level: u8,
+    /// Brake air-tank pressure, bar. `NaN` when not from a live feed (a scripted
+    /// daemon computes its own from the brake model).
+    pub air_pressure_bar: f32,
+
+    // --- Engine temperature ---
+    /// Engine coolant temperature, degC. `NaN` when not from a live feed (a
+    /// scripted daemon computes its own from the engine model).
+    pub coolant_temp_c: f32,
 
     // --- Lights ---
     /// Low-beam headlights.
@@ -153,6 +165,8 @@ impl TelemetrySnapshot {
             parking_brake: raw.park_brake,
             service_brake: raw.brake_lamp,
             retarder_level: raw.retarder_brake.min(u8::MAX as u32) as u8,
+            air_pressure_bar: raw.air_pressure_psi / PSI_PER_BAR,
+            coolant_temp_c: raw.water_temperature_c,
             beam_low: raw.beam_low,
             beam_high: raw.beam_high,
             beacon: raw.beacon,
@@ -198,6 +212,10 @@ impl TelemetrySnapshot {
             parking_brake: vs.phase == MotionPhase::Parked,
             service_brake: vs.phase == MotionPhase::Braking && !ds.work.pto_engaged,
             retarder_level: 0,
+            // Plant-model scalars are computed by the scripted daemons themselves
+            // (et1d, air1d), so they are not populated here.
+            air_pressure_bar: f32::NAN,
+            coolant_temp_c: f32::NAN,
             beam_low: ds.key_on && driving,
             beam_high: vs.phase == MotionPhase::Cruising,
             beacon: false,

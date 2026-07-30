@@ -29,9 +29,9 @@ use crate::snapshot::{Source, TelemetrySnapshot};
 /// Magic marking a snapshot record (`"HCNT"` little-endian).
 pub const MAGIC: u32 = 0x544E_4348;
 /// Wire-format version; bumped on any layout change.
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 /// Serialized record length, bytes.
-pub const RECORD_LEN: usize = 76;
+pub const RECORD_LEN: usize = 84;
 
 // Field offsets within the record.
 mod roff {
@@ -50,7 +50,9 @@ mod roff {
     pub const RETARDER_LEVEL: usize = 52; // u8
     /// 17 packed flag bytes at 53..70.
     pub const FLAGS: usize = 53;
-    pub const CRC: usize = 72; // u32 (record padded to keep this 4-aligned)
+    pub const AIR_PRESSURE_BAR: usize = 72; // f32
+    pub const COOLANT_TEMP_C: usize = 76; // f32
+    pub const CRC: usize = 80; // u32 (record padded to keep this 4-aligned)
 }
 
 // Flag byte order within the FLAGS block.
@@ -141,6 +143,10 @@ pub fn encode(snap: &TelemetrySnapshot, seq: u64) -> [u8; RECORD_LEN] {
     b[roff::HITCH_PCT..roff::HITCH_PCT + 4].copy_from_slice(&snap.hitch_pct.to_le_bytes());
     b[roff::ODOMETER_KM..roff::ODOMETER_KM + 8].copy_from_slice(&snap.odometer_km.to_le_bytes());
     b[roff::RETARDER_LEVEL] = snap.retarder_level;
+    b[roff::AIR_PRESSURE_BAR..roff::AIR_PRESSURE_BAR + 4]
+        .copy_from_slice(&snap.air_pressure_bar.to_le_bytes());
+    b[roff::COOLANT_TEMP_C..roff::COOLANT_TEMP_C + 4]
+        .copy_from_slice(&snap.coolant_temp_c.to_le_bytes());
 
     let flags = [
         (flag::REVERSING, snap.reversing),
@@ -257,6 +263,8 @@ pub fn decode(b: &[u8]) -> Option<Decoded> {
         parking_brake: v.flag(flag::PARKING_BRAKE),
         service_brake: v.flag(flag::SERVICE_BRAKE),
         retarder_level: b[roff::RETARDER_LEVEL],
+        air_pressure_bar: v.f32(roff::AIR_PRESSURE_BAR),
+        coolant_temp_c: v.f32(roff::COOLANT_TEMP_C),
         beam_low: v.flag(flag::BEAM_LOW),
         beam_high: v.flag(flag::BEAM_HIGH),
         beacon: v.flag(flag::BEACON),

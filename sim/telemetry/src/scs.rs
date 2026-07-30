@@ -71,8 +71,10 @@ mod off {
     pub const SPEED: usize = 948; // f32, m/s (signed)
     pub const ENGINE_RPM: usize = 952; // f32
     pub const CRUISE_CONTROL_SPEED: usize = 988; // f32, m/s
-    pub const AIR_PRESSURE: usize = 992; // f32
+    pub const AIR_PRESSURE: usize = 992; // f32, psi
     pub const FUEL: usize = 1000; // f32, liters
+    pub const OIL_TEMPERATURE: usize = 1020; // f32, degC
+    pub const WATER_TEMPERATURE: usize = 1024; // f32, degC
     pub const ODOMETER: usize = 1056; // f32, km
     pub const SPEED_LIMIT: usize = 1068; // f32, m/s
 
@@ -168,10 +170,14 @@ pub struct ScsRaw {
     pub engine_rpm: f32,
     /// Set cruise-control speed, m/s (0 when off).
     pub cruise_control_speed_ms: f32,
-    /// Service-brake air pressure (game units).
-    pub air_pressure: f32,
+    /// Brake air-tank pressure, psi.
+    pub air_pressure_psi: f32,
     /// Current fuel, liters.
     pub fuel_l: f32,
+    /// Engine oil temperature, degC.
+    pub oil_temperature_c: f32,
+    /// Engine coolant (water) temperature, degC.
+    pub water_temperature_c: f32,
     /// Odometer, km.
     pub odometer_km: f32,
     /// Posted speed limit, m/s.
@@ -239,8 +245,10 @@ impl ScsRaw {
             speed_ms: v.f32(off::SPEED),
             engine_rpm: v.f32(off::ENGINE_RPM),
             cruise_control_speed_ms: v.f32(off::CRUISE_CONTROL_SPEED),
-            air_pressure: v.f32(off::AIR_PRESSURE),
+            air_pressure_psi: v.f32(off::AIR_PRESSURE),
             fuel_l: v.f32(off::FUEL),
+            oil_temperature_c: v.f32(off::OIL_TEMPERATURE),
+            water_temperature_c: v.f32(off::WATER_TEMPERATURE),
             odometer_km: v.f32(off::ODOMETER),
             speed_limit_ms: v.f32(off::SPEED_LIMIT),
             park_brake: v.flag(off::PARK_BRAKE),
