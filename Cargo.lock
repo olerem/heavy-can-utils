@@ -1311,6 +1311,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "telemetryd"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "heavy-can-core",
+ "log",
+ "telemetry",
+ "tokio",
+]
+
+[[package]]
 name = "timedate-cli"
 version = "0.1.0"
 dependencies = [

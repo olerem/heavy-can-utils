@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-FileCopyrightText: 2026 Oleksij Rempel <linux@rempel-privat.de>
+
+[package]
+name = "telemetryd"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+telemetry = { path = "../../sim/telemetry" }
+heavy-can-core = { path = "../../core/heavy-can-core" }
+clap = { version = "4.6.1", features = ["derive", "env"] }
+tokio = { version = "1.52.3", features = ["rt", "macros", "time", "signal"] }
+anyhow = "1.0.102"
+log = "0.4.29"
+
+[[bin]]
+name = "hcan-telemetryd"
+path = "src/main.rs"
+
+[lints]
+workspace = true

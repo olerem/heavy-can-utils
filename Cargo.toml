@@ -22,6 +22,7 @@ members = [
     "daemons/cabd",
     "daemons/pdmd",
     "daemons/clusterd",
+    "daemons/telemetryd",
     "protocols/j1939",
     "protocols/iso11783",
     "protocols/man",
