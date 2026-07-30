@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-FileCopyrightText: 2026 Oleksij Rempel <linux@rempel-privat.de>
+
+[package]
+name = "telemetry"
+version = "0.1.0"
+edition = "2024"
+license = "LGPL-2.1-only"
+
+[dependencies]
+scenario = { path = "../scenario" }
+vehicle-model = { path = "../vehicle-model" }
+
+[lints]
+workspace = true

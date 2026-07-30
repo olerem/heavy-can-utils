@@ -1303,6 +1303,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "telemetry"
+version = "0.1.0"
+dependencies = [
+ "scenario",
+ "vehicle-model",
+]
+
+[[package]]
 name = "timedate-cli"
 version = "0.1.0"
 dependencies = [
