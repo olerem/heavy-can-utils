@@ -22,7 +22,7 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use clap::Parser;
-use heavy_can_cli::{CommonArgs, setup_broadcast_emitter};
+use heavy_can_cli::{CommonArgs, TelemetryArgs, setup_broadcast_emitter};
 use heavy_can_core::diag::init_logging;
 use heavy_can_core::j1939_async::AsyncJ1939Socket;
 use heavy_can_core::j1939_socket::J1939Addr;
@@ -32,7 +32,8 @@ use j1939::interval::SAE_J1939_INTERVAL_65262_ET1_MS;
 use j1939::payloads::et1::Et1;
 use j1939::pgn::SAE_J1939_PGN_65262_ET1;
 use j1939::priority::SAE_J1939_PRIO_65262_ET1;
-use source::{SimEngineTemp, TempSource};
+use source::{TelemetryEngineTemp, TempSource};
+use telemetry::SnapshotSource;
 
 /// Timer id for the ET1 broadcast cadence.
 const TIMER_ET1: usize = 0;
@@ -46,6 +47,8 @@ const TIMER_ET1: usize = 0;
 struct Args {
     #[command(flatten)]
     common: CommonArgs,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 /// The ET1 emulator component: encodes and transmits whatever its
@@ -112,9 +115,16 @@ async fn main() -> Result<()> {
     )
     .await?;
 
+    let snapshot_source = SnapshotSource::from_cli(
+        &args.telemetry.source,
+        &args.telemetry.instance,
+        args.telemetry.snapshot_path.as_deref(),
+    )?;
+    log::info!("hcan-et1d telemetry source: {}", snapshot_source.describe());
+
     let component = Et1d {
         payload: Et1::new(),
-        source: Box::new(SimEngineTemp::new()),
+        source: Box::new(TelemetryEngineTemp::new(snapshot_source)),
         dest_addr,
         start: tokio::time::Instant::now(),
     };
