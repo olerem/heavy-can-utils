@@ -29,9 +29,9 @@ use crate::snapshot::{Source, TelemetrySnapshot};
 /// Magic marking a snapshot record (`"HCNT"` little-endian).
 pub const MAGIC: u32 = 0x544E_4348;
 /// Wire-format version; bumped on any layout change.
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 /// Serialized record length, bytes.
-pub const RECORD_LEN: usize = 84;
+pub const RECORD_LEN: usize = 88;
 
 // Field offsets within the record.
 mod roff {
@@ -52,7 +52,8 @@ mod roff {
     pub const FLAGS: usize = 53;
     pub const AIR_PRESSURE_BAR: usize = 72; // f32
     pub const COOLANT_TEMP_C: usize = 76; // f32
-    pub const CRC: usize = 80; // u32 (record padded to keep this 4-aligned)
+    pub const GEAR: usize = 80; // i8
+    pub const CRC: usize = 84; // u32 (record padded to keep this 4-aligned)
 }
 
 // Flag byte order within the FLAGS block.
@@ -147,6 +148,7 @@ pub fn encode(snap: &TelemetrySnapshot, seq: u64) -> [u8; RECORD_LEN] {
         .copy_from_slice(&snap.air_pressure_bar.to_le_bytes());
     b[roff::COOLANT_TEMP_C..roff::COOLANT_TEMP_C + 4]
         .copy_from_slice(&snap.coolant_temp_c.to_le_bytes());
+    b[roff::GEAR] = snap.gear as u8;
 
     let flags = [
         (flag::REVERSING, snap.reversing),
@@ -265,6 +267,7 @@ pub fn decode(b: &[u8]) -> Option<Decoded> {
         retarder_level: b[roff::RETARDER_LEVEL],
         air_pressure_bar: v.f32(roff::AIR_PRESSURE_BAR),
         coolant_temp_c: v.f32(roff::COOLANT_TEMP_C),
+        gear: b[roff::GEAR] as i8,
         beam_low: v.flag(flag::BEAM_LOW),
         beam_high: v.flag(flag::BEAM_HIGH),
         beacon: v.flag(flag::BEACON),

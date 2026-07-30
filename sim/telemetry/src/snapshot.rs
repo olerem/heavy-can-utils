@@ -61,6 +61,10 @@ pub struct TelemetrySnapshot {
     pub odometer_km: f64,
     /// Coarse motion phase (drives the CCVS1 brake/clutch discretes).
     pub phase: MotionPhase,
+    /// Displayed gear: negative reverse (-1 = R1), 0 neutral, positive forward.
+    /// From a live feed this is the game's actual gear; `i8::MIN` marks "not
+    /// provided" (scripted mode, where etc2d derives its own gear from speed).
+    pub gear: i8,
 
     // --- Engine ---
     /// Engine speed, r/min.
@@ -157,6 +161,7 @@ impl TelemetrySnapshot {
             reversing: raw.gear < 0 || raw.reverse_lamp,
             odometer_km: raw.odometer_km as f64,
             phase: phase_from_scs(raw),
+            gear: raw.gear_dashboard.clamp(i8::MIN as i32 + 1, i8::MAX as i32) as i8,
             engine_rpm: raw.engine_rpm.max(0.0),
             engine_on: raw.engine_enabled,
             key_on: raw.electric_enabled,
@@ -204,6 +209,8 @@ impl TelemetrySnapshot {
             reversing: vs.reversing,
             odometer_km: vs.total_distance_km,
             phase: vs.phase,
+            // Not provided in scripted mode: etc2d derives its own gear from speed.
+            gear: i8::MIN,
             engine_rpm: scripted_rpm(&ds, &vs),
             engine_on: ds.engine_local.is_some(),
             key_on: ds.key_on,

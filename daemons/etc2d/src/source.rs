@@ -5,22 +5,18 @@
 //!
 //! The transmit loop pulls a [`GearSignals`] sample from a [`GearSource`] and
 //! lets the [`Etc2`](j1939::payloads::etc2::Etc2) core encode it.
-//! [`TelemetryTransmission`] reads road speed from the shared
-//! [`telemetry::TelemetrySnapshot`] (the same speed `ccvsd` broadcasts and
-//! `vdhrd` integrates - scripted, or a live game feed) and feeds it to the
-//! [`trans_model::TransModel`] shift map to pick a gear. So the gearbox
-//! up-/down-shifts always track the displayed road speed, whatever its source. A
-//! real transmission ECU is still a drop-in [`GearSource`]; the loop and encoder
-//! do not change. The seam carries gear numbers, never the raw SPN byte.
-//!
-//! Note: gear is derived from the reported speed, so it stays coherent with the
-//! speedometer. Mirroring a live game's exact selected gear (which can differ
-//! from a speed-derived gear) would mean carrying gear in the snapshot; that is
-//! left as a future refinement.
+//! [`TelemetryTransmission`] takes the gear from the shared
+//! [`telemetry::TelemetrySnapshot`]: from a **live game feed** it uses the game's
+//! own (automatic) gear, so the cluster matches the game exactly; in **scripted**
+//! mode the snapshot carries no gear, so it derives one from the scripted road
+//! speed via the [`trans_model::TransModel`] shift map (coherent with the
+//! speedometer). A real transmission ECU is still a drop-in [`GearSource`]; the
+//! loop and encoder do not change. The seam carries gear numbers, never the raw
+//! SPN byte.
 
 use std::time::Duration;
 
-use telemetry::SnapshotSource;
+use telemetry::{SnapshotSource, Source};
 use trans_model::TransModel;
 
 /// One transmission sample: the gears the cluster displays.
@@ -57,11 +53,23 @@ impl TelemetryTransmission {
 
 impl GearSource for TelemetryTransmission {
     fn sample(&mut self, elapsed: Duration) -> GearSignals {
-        let speed = self.source.sample(elapsed).speed_kmh as f64;
-        let st = self.trans.gear_for_speed(speed);
-        GearSignals {
-            selected_gear: st.selected_gear,
-            current_gear: st.current_gear,
+        let snap = self.source.sample(elapsed);
+        match snap.source {
+            // Live: the game's own (automatic) gear, so the cluster matches the
+            // game exactly - negative reverse, 0 neutral, positive forward.
+            Source::Scs => GearSignals {
+                selected_gear: snap.gear,
+                current_gear: snap.gear,
+            },
+            // Scripted: derive the gear from the scripted road speed via the shift
+            // map (the snapshot carries no scripted gear).
+            Source::Scripted => {
+                let st = self.trans.gear_for_speed(snap.speed_kmh as f64);
+                GearSignals {
+                    selected_gear: st.selected_gear,
+                    current_gear: st.current_gear,
+                }
+            }
         }
     }
 }
