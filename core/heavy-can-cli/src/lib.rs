@@ -65,6 +65,52 @@ pub struct CommonArgs {
     pub verbose: u8,
 }
 
+/// Telemetry-source selection, shared by the simulator's *signal* daemons.
+///
+/// Flattened **in addition to** [`CommonArgs`] by daemons whose emitted signals
+/// derive from vehicle telemetry (speed, engine, fuel, cab lamps, ...). It selects
+/// where that daemon's [`telemetry::TelemetrySnapshot`] comes from - the in-process
+/// scripted day, the provider daemon's republished snapshot, or automatically
+/// whichever is present. Pure-protocol daemons (address claiming, time/date) do
+/// not flatten it, so the flags appear only where they mean something.
+///
+/// The values also read from `HCAN_SOURCE` / `HCAN_INSTANCE` / `HCAN_SNAPSHOT_PATH`,
+/// so a whole instance's daemons can be configured from one environment; an
+/// explicit flag overrides the env. The strings are handed to
+/// `telemetry::SnapshotSource::from_cli`, which owns their interpretation - this
+/// core crate stays free of the sim/telemetry dependency.
+#[derive(clap::Args, Debug, Clone)]
+pub struct TelemetryArgs {
+    /// Telemetry source: `standalone` (in-process scripted day), `provider` (read
+    /// `hcan-telemetryd`'s snapshot), or `auto` (provider if a fresh snapshot is
+    /// present, else scripted).
+    #[arg(
+        long = "source",
+        env = "HCAN_SOURCE",
+        default_value = "auto",
+        value_name = "mode"
+    )]
+    pub source: String,
+
+    /// Instance name; scopes the provider snapshot path so multiple emulations
+    /// coexist on one host.
+    #[arg(
+        long = "instance",
+        env = "HCAN_INSTANCE",
+        default_value = "default",
+        value_name = "name"
+    )]
+    pub instance: String,
+
+    /// Explicit provider snapshot file (overrides the instance-derived path).
+    #[arg(
+        long = "snapshot-path",
+        env = "HCAN_SNAPSHOT_PATH",
+        value_name = "file"
+    )]
+    pub snapshot_path: Option<String>,
+}
+
 impl CommonArgs {
     /// Verbosity selected by the `--quiet` / `--verbose` flags.
     pub fn verbosity(&self) -> Verbosity {

@@ -23,7 +23,7 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use clap::Parser;
-use heavy_can_cli::{CommonArgs, setup_broadcast_emitter};
+use heavy_can_cli::{CommonArgs, TelemetryArgs, setup_broadcast_emitter};
 use heavy_can_core::diag::init_logging;
 use heavy_can_core::j1939_async::AsyncJ1939Socket;
 use heavy_can_core::j1939_socket::J1939Addr;
@@ -33,7 +33,8 @@ use j1939::interval::SAE_J1939_INTERVAL_65276_DD_MS;
 use j1939::payloads::dd::Dd;
 use j1939::pgn::SAE_J1939_PGN_65276_DD;
 use j1939::priority::SAE_J1939_PRIO_65276_DD;
-use source::{FuelSource, SimEngineFuel};
+use source::{FuelSource, TelemetryFuel};
+use telemetry::SnapshotSource;
 
 /// Timer id for the DD broadcast cadence.
 const TIMER_DD: usize = 0;
@@ -47,6 +48,8 @@ const TIMER_DD: usize = 0;
 struct Args {
     #[command(flatten)]
     common: CommonArgs,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 /// The DD emulator component: encodes and transmits whatever its
@@ -113,9 +116,16 @@ async fn main() -> Result<()> {
     )
     .await?;
 
+    let snapshot_source = SnapshotSource::from_cli(
+        &args.telemetry.source,
+        &args.telemetry.instance,
+        args.telemetry.snapshot_path.as_deref(),
+    )?;
+    log::info!("hcan-ddd telemetry source: {}", snapshot_source.describe());
+
     let component = Ddd {
         payload: Dd::new(),
-        source: Box::new(SimEngineFuel::new()),
+        source: Box::new(TelemetryFuel::new(snapshot_source)),
         dest_addr,
         start: tokio::time::Instant::now(),
     };

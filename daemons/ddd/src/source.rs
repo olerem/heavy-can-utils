@@ -5,15 +5,18 @@
 //!
 //! Mirrors the other engine-CF emitters: the transmit loop pulls a
 //! [`FuelSignals`] sample from a [`FuelSource`] and lets the
-//! [`Dd`](j1939::payloads::dd::Dd) core encode it. The scripted implementation
-//! [`SimEngineFuel`] reads the fuel level straight from the shared working-day
-//! [`scenario`], which starts the tank low, drains it as the truck runs, and
-//! refills it at the fuel station - so the gauge, the low-fuel lamp (cabd) and
-//! the refuel event all agree. A real sender or a bridge is a drop-in
+//! [`Dd`](j1939::payloads::dd::Dd) core encode it. [`TelemetryFuel`] reads the
+//! fuel level from the shared [`telemetry::TelemetrySnapshot`] - the scripted
+//! working day (tank low at dawn, draining as the truck runs, refilled at the
+//! station), or a live game feed. The cluster derives the remaining litres and
+//! range from this level, so wiring it makes the fuel gauge, the litres display
+//! and the range all follow the same source. A real sender is still a drop-in
 //! [`FuelSource`]; the loop and encoder do not change. The seam carries percent,
 //! never the raw SPN byte.
 
 use std::time::Duration;
+
+use telemetry::SnapshotSource;
 
 /// One fuel sample, in physical units.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -28,32 +31,40 @@ pub trait FuelSource: Send {
     fn sample(&mut self, elapsed: Duration) -> FuelSignals;
 }
 
-/// Reads fuel level from the shared working-day [`scenario`].
-#[derive(Default)]
-pub struct SimEngineFuel;
+/// Reads fuel level from the shared telemetry snapshot (scripted, or a live game
+/// feed).
+pub struct TelemetryFuel {
+    source: SnapshotSource,
+}
 
-impl SimEngineFuel {
-    /// A fresh fuel source.
-    pub fn new() -> Self {
-        Self
+impl TelemetryFuel {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self { source }
     }
 }
 
-impl FuelSource for SimEngineFuel {
+impl FuelSource for TelemetryFuel {
     fn sample(&mut self, elapsed: Duration) -> FuelSignals {
         FuelSignals {
-            fuel_pct: scenario::at(elapsed).fuel_pct as f32,
+            fuel_pct: self.source.sample(elapsed).fuel_pct,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use telemetry::Mode;
+
     use super::*;
 
     #[test]
     fn fuel_starts_low_and_falls_before_the_station() {
-        let mut s = SimEngineFuel::new();
+        // Standalone mode = the in-process scripted day; the file path is unused.
+        let mut s = TelemetryFuel::new(SnapshotSource::with_mode(
+            Mode::Standalone,
+            "/dev/shm/unused",
+        ));
         let t0 = s.sample(Duration::from_secs_f64(0.0)).fuel_pct;
         // Low at dawn.
         assert!(

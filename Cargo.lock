@@ -38,6 +38,7 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
 ]
 
@@ -159,6 +160,7 @@ dependencies = [
  "log",
  "man",
  "scenario",
+ "telemetry",
  "tokio",
  "vehicle-model",
 ]
@@ -190,7 +192,7 @@ dependencies = [
  "heavy-can-daemon",
  "j1939",
  "log",
- "scenario",
+ "telemetry",
  "tokio",
  "vehicle-model",
 ]
@@ -392,6 +394,7 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
 ]
 
@@ -425,6 +428,7 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
  "trans-model",
  "vehicle-model",
@@ -493,6 +497,7 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
 ]
 
@@ -509,9 +514,9 @@ dependencies = [
  "j1939",
  "log",
  "scenario",
+ "telemetry",
  "tokio",
  "trans-model",
- "vehicle-model",
 ]
 
 [[package]]
@@ -1303,6 +1308,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "telemetry"
+version = "0.1.0"
+dependencies = [
+ "scenario",
+ "vehicle-model",
+]
+
+[[package]]
+name = "telemetryd"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "heavy-can-core",
+ "log",
+ "telemetry",
+ "tokio",
+]
+
+[[package]]
 name = "timedate-cli"
 version = "0.1.0"
 dependencies = [
@@ -1463,7 +1488,7 @@ dependencies = [
  "heavy-can-daemon",
  "j1939",
  "log",
- "scenario",
+ "telemetry",
  "tokio",
  "vehicle-model",
 ]

@@ -6,9 +6,9 @@ license = "LGPL-2.1-only"
 
 [dependencies]
 j1939 = { path = "../../protocols/j1939" }
+telemetry = { path = "../../sim/telemetry" }
 scenario = { path = "../../sim/scenario" }
 trans-model = { path = "../../sim/trans-model" }
-vehicle-model = { path = "../../sim/vehicle-model" }
 heavy-can-core = { path = "../../core/heavy-can-core", features = ["async"] }
 heavy-can-daemon = { path = "../../core/heavy-can-daemon" }
 heavy-can-cli = { path = "../../core/heavy-can-cli" }

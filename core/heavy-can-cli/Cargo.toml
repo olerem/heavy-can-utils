@@ -7,7 +7,7 @@ license = "LGPL-2.1-only"
 [dependencies]
 heavy-can-core = { path = "../heavy-can-core", features = ["async"] }
 j1939 = { path = "../../protocols/j1939" }
-clap = { version = "4.6.1", features = ["derive"] }
+clap = { version = "4.6.1", features = ["derive", "env"] }
 anyhow = "1.0"
 log = "0.4"
 

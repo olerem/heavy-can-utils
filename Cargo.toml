@@ -22,6 +22,7 @@ members = [
     "daemons/cabd",
     "daemons/pdmd",
     "daemons/clusterd",
+    "daemons/telemetryd",
     "protocols/j1939",
     "protocols/iso11783",
     "protocols/man",
@@ -31,6 +32,7 @@ members = [
     "sim/brake-model",
     "sim/vehicle-model",
     "sim/scenario",
+    "sim/telemetry",
     "tools/topology",
     "tools/cluster",
     "tools/tecu-cli"

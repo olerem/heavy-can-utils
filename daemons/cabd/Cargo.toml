@@ -8,6 +8,7 @@ license = "LGPL-2.1-only"
 iso11783 = { path = "../../protocols/iso11783" }
 j1939 = { path = "../../protocols/j1939" }
 man = { path = "../../protocols/man" }
+telemetry = { path = "../../sim/telemetry" }
 scenario = { path = "../../sim/scenario" }
 vehicle-model = { path = "../../sim/vehicle-model" }
 heavy-can-core = { path = "../../core/heavy-can-core", features = ["async"] }

@@ -5,16 +5,17 @@
 //!
 //! The transmit loop pulls a [`DistanceSignals`] sample from a
 //! [`DistanceSource`] and lets the [`Vdhr`](j1939::payloads::vdhr::Vdhr) core
-//! encode it. The scripted implementation [`SimOdometer`] reads the total
-//! distance out of the shared [`vehicle_model::VehicleModel`] - which is the time
-//! integral of the very road speed `ccvsd` broadcasts - so the odometer can
-//! never disagree with the speedometer. A real distance sensor or a bridge is a
-//! drop-in [`DistanceSource`]; the loop and encoder do not change. The seam
-//! carries kilometres, never the raw SPN bytes.
+//! encode it. [`TelemetryOdometer`] reads the total distance out of the shared
+//! [`telemetry::TelemetrySnapshot`] - the same odometer the snapshot carries for
+//! every consumer, which in the scripted day is the time integral of the very
+//! road speed `ccvsd` broadcasts, so the odometer can never disagree with the
+//! speedometer. A real distance sensor is still a drop-in [`DistanceSource`]; the
+//! loop and encoder do not change. The seam carries kilometres, never the raw
+//! SPN bytes.
 
 use std::time::Duration;
 
-use vehicle_model::VehicleModel;
+use telemetry::SnapshotSource;
 
 /// One odometer sample, in physical units.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,37 +30,40 @@ pub trait DistanceSource: Send {
     fn sample(&mut self, elapsed: Duration) -> DistanceSignals;
 }
 
-/// Projects the odometer out of the shared [`VehicleModel`].
-pub struct SimOdometer {
-    model: VehicleModel,
+/// Projects the odometer out of the shared telemetry snapshot (the scripted day,
+/// or a live game feed).
+pub struct TelemetryOdometer {
+    source: SnapshotSource,
 }
 
-impl SimOdometer {
-    /// A fresh model, odometer at its seeded start reading.
-    pub fn new() -> Self {
-        Self {
-            model: VehicleModel::new(),
-        }
+impl TelemetryOdometer {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self { source }
     }
 }
 
-impl DistanceSource for SimOdometer {
+impl DistanceSource for TelemetryOdometer {
     fn sample(&mut self, elapsed: Duration) -> DistanceSignals {
-        // The odometer only advances once the truck is moving (vehicle clock).
-        let vehicle_local = scenario::at(elapsed).vehicle_local;
         DistanceSignals {
-            total_km: self.model.state(vehicle_local).total_distance_km as f32,
+            total_km: self.source.sample(elapsed).odometer_km as f32,
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use telemetry::Mode;
+
     use super::*;
 
     #[test]
     fn odometer_starts_seeded_and_grows() {
-        let mut s = SimOdometer::new();
+        // Standalone mode = the in-process scripted day; the file path is unused.
+        let mut s = TelemetryOdometer::new(SnapshotSource::with_mode(
+            Mode::Standalone,
+            "/dev/shm/unused",
+        ));
         let t0 = s.sample(Duration::from_secs_f64(0.0)).total_km;
         let later = s.sample(Duration::from_secs_f64(60.0)).total_km;
         assert!(

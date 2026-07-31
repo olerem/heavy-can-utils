@@ -14,6 +14,7 @@
 use std::time::Duration;
 
 use engine_model::EngineModel;
+use telemetry::{SnapshotSource, Source};
 
 /// One engine-temperature sample, in physical units.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -53,9 +54,51 @@ impl TempSource for SimEngineTemp {
     }
 }
 
+/// Drives the coolant temperature from the shared telemetry seam: the live game
+/// feed when present, otherwise the scripted [`SimEngineTemp`].
+pub struct TelemetryEngineTemp {
+    source: SnapshotSource,
+    scripted: SimEngineTemp,
+}
+
+impl TelemetryEngineTemp {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self {
+            source,
+            scripted: SimEngineTemp::new(),
+        }
+    }
+}
+
+impl TempSource for TelemetryEngineTemp {
+    fn sample(&mut self, elapsed: Duration) -> TempSignals {
+        let snap = self.source.sample(elapsed);
+        match snap.source {
+            Source::Scs => TempSignals {
+                coolant_c: snap.coolant_temp_c,
+            },
+            Source::Scripted => self.scripted.sample(elapsed),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standalone_matches_the_scripted_temp() {
+        use telemetry::Mode;
+        let mut te =
+            TelemetryEngineTemp::new(SnapshotSource::with_mode(Mode::Standalone, "/dev/shm/x"));
+        let mut sc = SimEngineTemp::new();
+        for t in [0.0, 300.0, 600.0] {
+            let a = te.sample(Duration::from_secs_f64(t)).coolant_c;
+            let b = sc.sample(Duration::from_secs_f64(t)).coolant_c;
+            assert!((a - b).abs() < 1e-6, "mismatch at t={t}: {a} vs {b}");
+        }
+    }
 
     #[test]
     fn coolant_starts_cold_and_warms() {

@@ -14,6 +14,7 @@
 use std::time::Duration;
 
 use brake_model::BrakeModel;
+use telemetry::{SnapshotSource, Source};
 
 /// One brake-system sample, in physical units (bar).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -59,9 +60,58 @@ impl PressureSource for SimBrakes {
     }
 }
 
+/// Drives the reservoir pressures from the shared telemetry seam: the live game
+/// feed when present, otherwise the scripted [`SimBrakes`]. The game exposes a
+/// single air-tank pressure, so all three reservoirs report it (a dual-circuit
+/// split has no game source).
+pub struct TelemetryBrakes {
+    source: SnapshotSource,
+    scripted: SimBrakes,
+}
+
+impl TelemetryBrakes {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self {
+            source,
+            scripted: SimBrakes::new(),
+        }
+    }
+}
+
+impl PressureSource for TelemetryBrakes {
+    fn sample(&mut self, elapsed: Duration) -> PressureSignals {
+        let snap = self.source.sample(elapsed);
+        match snap.source {
+            Source::Scs => {
+                let bar = snap.air_pressure_bar;
+                PressureSignals {
+                    supply_bar: bar,
+                    circuit1_bar: bar,
+                    circuit2_bar: bar,
+                }
+            }
+            Source::Scripted => self.scripted.sample(elapsed),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn standalone_matches_the_scripted_brakes() {
+        use telemetry::Mode;
+        let mut tb =
+            TelemetryBrakes::new(SnapshotSource::with_mode(Mode::Standalone, "/dev/shm/x"));
+        let mut sc = SimBrakes::new();
+        for t in [0.0, 100.0, 300.0] {
+            let a = tb.sample(Duration::from_secs_f64(t));
+            let b = sc.sample(Duration::from_secs_f64(t));
+            assert_eq!(a, b, "mismatch at t={t}");
+        }
+    }
 
     #[test]
     fn reservoirs_charge_over_time() {

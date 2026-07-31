@@ -24,6 +24,7 @@
 
 use std::time::Duration;
 
+use telemetry::{SnapshotSource, Source, TelemetrySnapshot};
 use vehicle_model::{MotionPhase, VehicleModel};
 
 /// Fuel level (percent) at or below which the low-fuel warning lights. Compared
@@ -165,6 +166,63 @@ impl CabSource for SimCab {
     }
 }
 
+/// Map a live telemetry snapshot (a running game) onto the cab tell-tales. The
+/// lamp states come straight from the game, so the beams, blinkers, brake and
+/// retarder lamps reflect what the driver is actually doing rather than the
+/// scripted timeline. Battery volts have no game channel here, so they follow
+/// the engine-running state as in the scripted cab.
+fn cab_from_live(s: &TelemetrySnapshot) -> CabSignals {
+    CabSignals {
+        key_switch_on: s.key_on,
+        marker_lights: s.side_lights,
+        left_turn: s.turn_left,
+        right_turn: s.turn_right,
+        left_stop: s.service_brake,
+        right_stop: s.service_brake,
+        rear_work_light: s.work_light,
+        low_beam: s.beam_low,
+        high_beam: s.beam_high,
+        parking_brake: s.parking_brake,
+        pto: s.pto_engaged,
+        fuel_low: s.fuel_low,
+        retarder_level: s.retarder_level,
+        battery_volts: if s.engine_on { CHARGING_V } else { RESTING_V },
+    }
+}
+
+/// Drives the cab tell-tales from the shared telemetry seam: the live game feed
+/// when one is present, otherwise the rich scripted [`SimCab`].
+///
+/// A live frame carries the real lamp states, so they pass straight through. When
+/// the source is the scripted day (standalone mode, or a live feed that is absent
+/// or stale) the [`SimCab`] logic runs instead - keeping the scripted cab's
+/// maneuver-gated turn signals, downhill retarder lamp and open-road main beam,
+/// which the deliberately coarse scripted snapshot does not reproduce.
+pub struct TelemetryCab {
+    source: SnapshotSource,
+    scripted: SimCab,
+}
+
+impl TelemetryCab {
+    /// Wrap a telemetry [`SnapshotSource`] (built from the `--source` selectors).
+    pub fn new(source: SnapshotSource) -> Self {
+        Self {
+            source,
+            scripted: SimCab::new(),
+        }
+    }
+}
+
+impl CabSource for TelemetryCab {
+    fn sample(&mut self, elapsed: Duration) -> CabSignals {
+        let snap = self.source.sample(elapsed);
+        match snap.source {
+            Source::Scs => cab_from_live(&snap),
+            Source::Scripted => self.scripted.sample(elapsed),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,6 +316,44 @@ mod tests {
                 "turn signal at t={t} while parked"
             );
             t += 0.1;
+        }
+    }
+
+    #[test]
+    fn live_snapshot_lights_the_cab_lamps() {
+        // A live frame's lamp states pass straight through to the cab.
+        let mut s = TelemetrySnapshot::scripted(Duration::from_secs_f64(scenario::T_LAUNCH + 8.0));
+        s.source = Source::Scs;
+        s.beam_low = true;
+        s.beam_high = true;
+        s.turn_left = true;
+        s.parking_brake = true;
+        s.service_brake = true;
+        s.retarder_level = 3;
+        s.fuel_low = true;
+        s.pto_engaged = true;
+        s.work_light = true;
+        s.side_lights = true;
+        let cab = cab_from_live(&s);
+        assert!(cab.low_beam && cab.high_beam && cab.left_turn && !cab.right_turn);
+        assert!(cab.parking_brake && cab.left_stop && cab.right_stop);
+        assert!(cab.fuel_low && cab.pto && cab.rear_work_light && cab.marker_lights);
+        assert_eq!(cab.retarder_level, 3);
+    }
+
+    #[test]
+    fn standalone_cab_matches_the_scripted_cab() {
+        // In standalone mode TelemetryCab must reproduce SimCab exactly (the
+        // scripted snapshot is coarse, so the rich SimCab logic runs instead).
+        let mut tc = TelemetryCab::new(SnapshotSource::with_mode(
+            telemetry::Mode::Standalone,
+            "/dev/shm/x",
+        ));
+        let mut sc = SimCab::new();
+        for t in [3.0, scenario::T_LAUNCH + 3.0, 40.0, 80.0] {
+            let a = tc.sample(Duration::from_secs_f64(t));
+            let b = sc.sample(Duration::from_secs_f64(t));
+            assert_eq!(a, b, "standalone cab must equal scripted at t={t}");
         }
     }
 }

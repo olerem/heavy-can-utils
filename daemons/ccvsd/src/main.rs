@@ -18,7 +18,7 @@ use std::time::Duration;
 use anyhow::Result;
 use async_trait::async_trait;
 use clap::Parser;
-use heavy_can_cli::{CommonArgs, setup_broadcast_emitter};
+use heavy_can_cli::{CommonArgs, TelemetryArgs, setup_broadcast_emitter};
 use heavy_can_core::diag::init_logging;
 use heavy_can_core::j1939_async::AsyncJ1939Socket;
 use heavy_can_core::j1939_socket::J1939Addr;
@@ -29,7 +29,8 @@ use j1939::payloads::ccvs1::Ccvs1;
 use j1939::pgn::SAE_J1939_PGN_65265_CCVS1;
 use j1939::priority::SAE_J1939_PRIO_65265_CCVS1;
 use j1939::spn::SAE_J1939_SPN_STATE_NOT_AVAILABLE;
-use source::{SimVehicle, SpeedSource};
+use source::{SpeedSource, TelemetrySpeed};
+use telemetry::SnapshotSource;
 use vehicle_model::MotionPhase;
 
 const TIMER_CCVS1: usize = 0;
@@ -43,6 +44,8 @@ const TIMER_CCVS1: usize = 0;
 struct Args {
     #[command(flatten)]
     common: CommonArgs,
+    #[command(flatten)]
+    telemetry: TelemetryArgs,
 }
 
 struct Ccvsd {
@@ -141,9 +144,19 @@ async fn main() -> Result<()> {
     )
     .await?;
 
+    let snapshot_source = SnapshotSource::from_cli(
+        &args.telemetry.source,
+        &args.telemetry.instance,
+        args.telemetry.snapshot_path.as_deref(),
+    )?;
+    log::info!(
+        "hcan-ccvsd telemetry source: {}",
+        snapshot_source.describe()
+    );
+
     let component = Ccvsd {
         payload: Ccvs1::new(),
-        source: Box::new(SimVehicle::new()),
+        source: Box::new(TelemetrySpeed::new(snapshot_source)),
         dest_addr,
         start: tokio::time::Instant::now(),
         phase: None,
